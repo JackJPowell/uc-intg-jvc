@@ -1,4 +1,3 @@
-version: '3.4'
 name: integration-jvc
 
 services:
@@ -19,7 +18,7 @@ services:
        context: ../
        dockerfile: ./dev/Dockerfile
      hostname: jvc
-     command: bash -c "UC_INTEGRATION_INTERFACE=$(hostname -i) nodemon -e py,json --exec 'python3 -u' intg-jvc/driver.py"
+     command: bash -c "UC_INTEGRATION_INTERFACE=$$(hostname -i) nodemon -e py,json --exec 'python3 -u' intg-jvc/driver.py"
      volumes:
        - ../:/app
 

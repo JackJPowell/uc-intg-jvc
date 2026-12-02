@@ -1,7 +1,14 @@
-FROM python:3.11-slim-bullseye
+FROM python:3.14-slim-bookworm
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /usr/local/bin/
+
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/opt/venv/bin:$PATH"
+
 WORKDIR /app
-RUN apt-get update && apt-get install -y npm && npm install -g nodemon
-COPY ./requirements.txt requirements.txt
-RUN pip3 install --no-cache-dir --upgrade -r requirements.txt
-ADD . .
+RUN apt-get update && apt-get install -y --no-install-recommends npm \
+    && npm install -g nodemon && rm -rf /var/lib/apt/lists/*
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --locked --no-install-project
+COPY . .
 CMD ["python3", "-u", "intg-jvc/driver.py"]

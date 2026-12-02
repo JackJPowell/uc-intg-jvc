@@ -11,18 +11,17 @@
 Install all code linting tools:
 
 ```shell
-pip3 install -r test-requirements.txt
+uv sync --locked
 ```
 
 ### Verify
 
-The following tests are run as GitHub action for each push on the main branch and for pull requests.
-They can also be run anytime on a local developer machine:
+Run the existing style checks locally:
 ```shell
-python -m pylint intg-jvc
-python -m flake8 intg-jvc --count --show-source --statistics
-python -m isort intg-jvc/. --check --verbose 
-python -m black intg-jvc --check --verbose --line-length 120
+uv run --locked pylint intg-jvc
+uv run --locked flake8 intg-jvc --count --show-source --statistics
+uv run --locked isort intg-jvc/. --check --verbose
+uv run --locked black intg-jvc --check --verbose --line-length 120
 ```
 
 Linting integration in PyCharm/IntelliJ IDEA:
@@ -31,7 +30,7 @@ Linting integration in PyCharm/IntelliJ IDEA:
 
 ### Format Code
 ```shell
-python -m black intg-jvc --line-length 120
+uv run --locked black intg-jvc --line-length 120
 ```
 
 PyCharm/IntelliJ IDEA integration:
@@ -44,5 +43,5 @@ PyCharm/IntelliJ IDEA integration:
 ### Sort Imports
 
 ```shell
-python -m isort intg-jvc/.
+uv run --locked isort intg-jvc/.
 ```

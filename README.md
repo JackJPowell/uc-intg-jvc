@@ -52,3 +52,61 @@ services:
        - UC_INTEGRATION_HTTP_PORT=9090
      restart: unless-stopped
 ```
+
+
+### Local development
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
+
+```shell
+uv sync --locked
+uv run --locked python intg-jvc/driver.py
+```
+
+Python 3.14 is selected by `.python-version`. Runtime dependencies live in
+`pyproject.toml`; development tools are in `dev`, and packaging tools in `build`.
+Use `uv add LIBRARY` or `uv add --dev TOOL`, and commit both `pyproject.toml` and
+`uv.lock`. See [code guidelines](docs/code_guidelines.md) for tool commands.
+
+For the simulator and reload-on-change development container:
+
+```shell
+docker compose -f dev/docker-compose.yml up --build
+```
+
+Rebuild after dependency changes. Dependencies are installed at image build time
+in `/opt/venv`, which remains available when the source is mounted at `/app`.
+When upgrading Python, change `.python-version` and both Docker base images together.
+
+### Building and releasing
+
+Keep `driver.json` and `pyproject.toml` versions aligned, and add the version's notes
+to `CHANGELOG.md`. Run `./setup.sh` to enable the existing tag version check hook.
+Push a `v<version>` tag, or run **Build & Release** manually with a version such as
+`1.4.0` (without `v`). Both paths create a public release tagged `v<version>` with
+changelog notes, an ARM64 installation archive, and `jvc_projector_driver.hash`.
+The GHCR image keeps its existing destination and `latest` tag, plus `v<version>`
+for both tag and manual releases. Docker amd64/arm64 builds run alongside the
+binary build; the release waits for both.
+
+The native binary job uses `ubuntu-22.04-arm` (glibc 2.35) and Python 3.14 for
+Remote devices with glibc 2.38. See the [GitHub runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+and [PyInstaller compatibility guidance](https://www.pyinstaller.org/en/stable/usage.html#making-gnu-linux-apps-forward-compatible).
+To build locally on a compatible ARM64 host:
+
+```shell
+DRIVER_ID=$(jq -r .driver_id driver.json)
+uv run --locked --no-dev --group build pyinstaller \
+  --clean --strip --onedir --name "intg-${DRIVER_ID}" \
+  --collect-all zeroconf intg-jvc/driver.py
+```
+
+CI packages the onedir output as
+`uc-intg-jvc_projector_driver-<version>-aarch64.tar.gz`, with `driver.json` and
+`bin/driver` at the archive root and libraries in `bin/_internal/`. The checksum
+line retains the installer format `sha256  <digest>  <archive filename>`.
+Local checks must not publish images, tags, or releases. Before accepting a release,
+verify the native ARM64 CI build, glibc symbol requirements of the interpreter,
+bootloader and bundled libraries (all must be at most 2.38), both Docker
+architectures, and actual startup/control on a glibc 2.38 device. A local x86_64
+build cannot establish target compatibility.
