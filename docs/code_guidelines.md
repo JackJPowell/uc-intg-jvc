@@ -45,3 +45,11 @@ PyCharm/IntelliJ IDEA integration:
 ```shell
 uv run --locked isort intg-jvc/.
 ```
+
+### Regression tests
+
+Run the entity and projector behavior tests without a physical projector:
+
+```shell
+uv run --locked python -m unittest discover -s tests -v
+```

@@ -10,7 +10,7 @@ from typing import Any
 from const import JVCConfig, SensorConfig
 from projector import JVCProjector
 from ucapi import EntityTypes
-from ucapi.sensor import Attributes, DeviceClasses, States
+from ucapi.sensor import Attributes, States
 from ucapi_framework import create_entity_id
 from ucapi_framework.entities import SensorEntity
 
@@ -56,7 +56,7 @@ class JVCSensor(SensorEntity):
             name=f"{sensor_config.name}",
             features=[],
             attributes=attributes,
-            device_class=DeviceClasses.CUSTOM,
+            device_class=sensor_config.device_class,
         )
         self.subscribe_to_device(device)
 

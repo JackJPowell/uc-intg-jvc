@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Any, Final
 
 from jvcprojector import command
+from ucapi.sensor import DeviceClasses as SensorDeviceClasses
 
 
 @dataclass
@@ -43,7 +44,11 @@ class SensorConfig:
     """Optional timeout override for slow sensor queries."""
     unit: str | None = None
     """Unit of measurement (optional)."""
-    default: str = ""
+    device_class: SensorDeviceClasses = SensorDeviceClasses.CUSTOM
+    """Sensor display and formatting class."""
+    value_type: type[str] | type[int] | type[float] = str
+    """Conversion applied to readings from the projector library."""
+    default: str | int | float = ""
     """Default value when sensor is unavailable."""
 
 
@@ -59,6 +64,21 @@ class SelectConfig:
     """Command class for both getting and setting values (e.g., command.PictureMode)."""
     options: list[str] | None = None
     """List of valid options (populated at runtime from projector spec)."""
+
+
+@dataclass
+class NumberConfig:
+    """Metadata for a readable, writable numeric projector command."""
+
+    identifier: str
+    name: str
+    command_class: Any
+    minimum: float
+    maximum: float
+    step: float
+    unit: str
+    scale: float
+    """Multiplier from the library's native value to the displayed value."""
 
 
 # Map of command class names to sensor configurations
@@ -95,16 +115,14 @@ SENSORS: Final[dict[str, SensorConfig]] = {
         name="Lamp Power",
         query_command=command.LightPower,
     ),
-    "LaserPower": SensorConfig(
-        identifier="laser_power",
-        name="Laser Power",
-        query_command=command.LaserPower,
-    ),
     "LightTime": SensorConfig(
         identifier="light_time",
         name="Light Time",
         query_command=command.LightTime,
         unit="h",
+        device_class=SensorDeviceClasses.DURATION,
+        value_type=int,
+        default=0,
     ),
     "IntelligentLensAperture": SensorConfig(
         identifier="lens_aperture",

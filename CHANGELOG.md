@@ -5,7 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v1.4.0
+
+### Added
+
+- Added a Laser Power number entity on supported CS20241 and CS20242 models, with a 0–100% slider in 1% steps, increment/decrement commands, and readback of the applied value.
+- Added regression tests for numeric entities, model capability discovery, polling, and command handling without a physical projector.
+
+### Changed
+
+- Light Time now reports a numeric duration in hours so the Remote can format it as a time span; existing entity IDs are preserved.
+- Replaced the Laser Power sensor with the number entity. Replace any configured Laser Power sensor after upgrading; number entities require core / Simulator 0.82.0 or newer.
+- Numeric controls are discovered and polled even when optional sensors are disabled.
+
+### Fixed
+
+- Clear stale readings when sensor queries fail and mark Laser Power unavailable when the projector is off or its reading is invalid.
 
 ## v1.3.6 - 2026-07-11
 

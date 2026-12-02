@@ -26,6 +26,24 @@ Supported commands:
 - Preconfigured UI with all available JVC Projector commands
 - Preconfigured button layout to navigate the projector's UI
 
+## Sensors and controls
+
+Light Time is a duration sensor reporting a numeric value in hours (`h`), so the
+Remote can format it as a time span. Other text sensors retain their existing
+format.
+
+On models whose command specification supports readable and writable numeric
+Laser Power (currently CS20241 and CS20242), Laser Power is a number entity with
+a 0–100% slider in 1% steps. It supports setting a value and increment/decrement,
+and reads back the applied value from the projector. Numeric controls work even
+when optional sensors are disabled. Lamp Power modes and automatic Lens Aperture
+modes remain selects.
+
+After updating, replace any configured Laser Power sensor with the new Laser
+Power number entity. Existing Light Time entity IDs are preserved. Number entities
+require core / Simulator 0.82.0 or newer; see the
+[official integration compatibility notes](https://github.com/unfoldedcircle/integration-home-assistant#supported-entities).
+
 ## Usage
 The simpliest way to get started is by uploading this integration to your unfolded circle remote. You'll find the option on the integration tab in the web configurator. Simply upload the .tar.gz file attached to the release. This option is nice and doesn't require a separate docker instance to host the package. However, upgrading is a fully manual process. To help with this, a docker image is also provided that allows you to run it externally from the remote and easily upgrade when new versions are released. 
 
