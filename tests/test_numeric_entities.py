@@ -4,6 +4,7 @@
 
 import asyncio
 import math
+import subprocess
 import sys
 import unittest
 from dataclasses import replace
@@ -24,6 +25,20 @@ from ucapi import EntityTypes, StatusCodes, media_player
 from ucapi.number import Commands, Options, States
 from ucapi.sensor import DeviceClasses
 from ucapi_framework import create_entity_id
+
+
+class DriverImportTests(unittest.TestCase):
+    """Check startup imports in a fresh interpreter without cached modules."""
+
+    def test_driver_import(self):
+        result = subprocess.run(
+            [sys.executable, "-c", "import driver"],
+            cwd=Path(__file__).resolve().parents[1] / "intg-jvc",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class NumericEntityTests(unittest.IsolatedAsyncioTestCase):

@@ -17,7 +17,6 @@ from jvcprojector.command.base import Command as JvcCommand
 from jvcprojector.command.base import LaserPowerParameter
 from jvcprojector.command.command import SPECIFICATIONS
 from jvcprojector.error import JvcProjectorError
-from number_entity import JVCNumber
 from ucapi import EntityTypes, media_player
 from ucapi.number import Attributes as NumberAttributes
 from ucapi.number import States as NumberStates
@@ -214,6 +213,9 @@ class JVCProjector(ExternalClientDevice):
                 self.driver.add_entities(select_entities)  # type: ignore[arg-type]
 
             if self.driver and self.numbers:
+                # Import here to avoid circular dependency
+                from number_entity import JVCNumber
+
                 self.driver.add_entities(
                     [
                         JVCNumber(self.device_config, self, config)

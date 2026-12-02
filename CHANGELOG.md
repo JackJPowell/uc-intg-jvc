@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.4.1
+
+### Fixed
+
+- Fixed a circular import between the projector and Laser Power number entity that prevented the driver from starting.
+
 ## v1.4.0
 
 ### Added
@@ -20,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed a circular import between the projector and Laser Power number entity that prevented the driver from starting.
 - Clear stale readings when sensor queries fail and mark Laser Power unavailable when the projector is off or its reading is invalid.
 
 ## v1.3.6 - 2026-07-11
