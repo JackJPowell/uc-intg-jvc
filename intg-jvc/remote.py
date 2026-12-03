@@ -4,29 +4,30 @@ import asyncio
 import logging
 from typing import Any
 
-import projector
 import ucapi
-from const import (
-    SimpleCommands,
-    JVCConfig,
-)
 from jvcprojector import command as jvc_cmd
 from ucapi import EntityTypes, StatusCodes, media_player, remote
 from ucapi.media_player import States as MediaStates
 from ucapi.remote import Attributes, Commands, Features
 from ucapi.remote import States as RemoteStates
 from ucapi.ui import (
+    Buttons,
     DeviceButtonMapping,
+    Size,
     UiPage,
     create_btn_mapping,
-    Buttons,
-    create_ui_text,
     create_ui_icon,
-    Size,
+    create_ui_text,
 )
 from ucapi_framework import create_entity_id
 from ucapi_framework.entities import RemoteEntity
 from ucapi_framework.helpers import RemoteAttributes
+
+import projector
+from const import (
+    JVCConfig,
+    SimpleCommands,
+)
 
 _LOG = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ class JVCRemote(RemoteEntity):
             simple_commands=[member.value for member in SimpleCommands],
             button_mapping=JVC_REMOTE_BUTTONS_MAPPING,
             ui_pages=create_ui_pages(),
-            cmd_handler=self.command_handler,  # type: ignore[arg-type]
+            cmd_handler=self.command_handler,
         )
         self.subscribe_to_device(device)
 
@@ -74,7 +75,7 @@ class JVCRemote(RemoteEntity):
 
         self.update(RemoteAttributes(STATE=self.map_entity_states(self._device.state)))
 
-    def get_int_param(self, param: str, params: dict[str, Any], default: int):
+    def get_int_param(self, param: str, params: dict[str, Any], default: int) -> int:
         """Get parameter in integer format."""
         try:
             value = params.get(param, default)
@@ -114,13 +115,11 @@ class JVCRemote(RemoteEntity):
             await self.handle_command(cmd_id, params)
         return StatusCodes.OK
 
-    async def handle_command(
-        self, cmd_id: str, params: dict[str, Any] | None = None
-    ) -> StatusCodes:
+    async def handle_command(self, cmd_id: str, params: dict[str, Any] | None = None) -> StatusCodes:
         """Handle command."""
         command = ""
         delay = 0
-        res = None
+        status = StatusCodes.OK
 
         if params:
             command = params.get("command", "")
@@ -131,38 +130,36 @@ class JVCRemote(RemoteEntity):
         try:
             if cmd_id == media_player.Commands.ON:
                 _LOG.debug("Sending ON command to JVC")
-                res = await jvc.send_command("powerOn")
+                await jvc.send_command("powerOn")
             elif cmd_id == media_player.Commands.OFF:
-                res = await jvc.send_command("powerOff")
+                await jvc.send_command("powerOff")
             elif cmd_id == media_player.Commands.TOGGLE:
-                res = await jvc.send_command("powerToggle")
+                await jvc.send_command("powerToggle")
             elif cmd_id == Commands.SEND_CMD:
                 match command:
                     case media_player.Commands.ON | "ON":
                         _LOG.debug("Sending ON command to JVC")
-                        res = await jvc.send_command("powerOn")
+                        await jvc.send_command("powerOn")
                     case media_player.Commands.OFF | "OFF":
-                        res = await jvc.send_command("powerOff")
+                        await jvc.send_command("powerOff")
                     case media_player.Commands.TOGGLE | "TOGGLE":
-                        res = await jvc.send_command("powerToggle")
+                        await jvc.send_command("powerToggle")
                     case media_player.Commands.CURSOR_UP | "CURSOR_UP":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.UP)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.UP)
                     case media_player.Commands.CURSOR_DOWN | "CURSOR_DOWN":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.DOWN)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.DOWN)
                     case media_player.Commands.CURSOR_LEFT | "CURSOR_LEFT":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.LEFT)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.LEFT)
                     case media_player.Commands.CURSOR_RIGHT | "CURSOR_RIGHT":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.RIGHT
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.RIGHT)
                     case media_player.Commands.CURSOR_ENTER | "CURSOR_ENTER":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.OK)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.OK)
                     case media_player.Commands.BACK | "BACK":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.BACK)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.BACK)
                     case media_player.Commands.INFO | "INFO":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.INFO)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.INFO)
                     case media_player.Commands.MENU | "MENU":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.MENU)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.MENU)
                     case media_player.Commands.SELECT_SOURCE:
                         if params:
                             await jvc.send_command(
@@ -174,71 +171,39 @@ class JVCRemote(RemoteEntity):
                     case "INPUT_HDMI_2":  # Special case for JVC HDMI 2 input
                         await jvc.send_command("setInput", source="HDMI2")
                     case SimpleCommands.REMOTE_ADVANCED_MENU | "REMOTE_ADVANCED_MENU":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.ADVANCED_MENU
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.ADVANCED_MENU)
                     case SimpleCommands.REMOTE_PICTURE_MODE | "REMOTE_PICTURE_MODE":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.PICTURE_MODE
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.PICTURE_MODE)
                     case SimpleCommands.REMOTE_COLOR_PROFILE | "REMOTE_COLOR_PROFILE":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.COLOR_PROFILE
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.COLOR_PROFILE)
                     case SimpleCommands.REMOTE_LENS_CONTROL | "REMOTE_LENS_CONTROL":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.LENS_CONTROL
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.LENS_CONTROL)
                     case SimpleCommands.REMOTE_SETTING_MEMORY | "REMOTE_SETTING_MEMORY":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.SETTING_MEMORY
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.SETTING_MEMORY)
                     case SimpleCommands.REMOTE_GAMMA_SETTINGS | "REMOTE_GAMMA_SETTINGS":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.GAMMA_SETTINGS
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.GAMMA_SETTINGS)
                     case SimpleCommands.REMOTE_CMD | "REMOTE_CMD":
-                        res = await jvc.send_command("remote", code=jvc_cmd.Remote.CMD)
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.CMD)
                     case SimpleCommands.REMOTE_MODE_1 | "REMOTE_MODE_1":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.MODE_1
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.MODE_1)
                     case SimpleCommands.REMOTE_MODE_2 | "REMOTE_MODE_2":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.MODE_2
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.MODE_2)
                     case SimpleCommands.REMOTE_MODE_3 | "REMOTE_MODE_3":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.MODE_3
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.MODE_3)
                     case SimpleCommands.REMOTE_LENS_AP | "REMOTE_LENS_AP":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.LENS_APERTURE
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.LENS_APERTURE)
                     case SimpleCommands.REMOTE_ANAMO | "REMOTE_ANAMO":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.ANAMORPHIC
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.ANAMORPHIC)
                     case SimpleCommands.REMOTE_GAMMA | "REMOTE_GAMMA":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.GAMMA
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.GAMMA)
                     case SimpleCommands.REMOTE_COLOR_TEMP | "REMOTE_COLOR_TEMP":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.COLOR_TEMP
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.COLOR_TEMP)
                     case SimpleCommands.REMOTE_3D_FORMAT | "REMOTE_3D_FORMAT":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.V3D_FORMAT
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.V3D_FORMAT)
                     case SimpleCommands.REMOTE_PIC_ADJ | "REMOTE_PIC_ADJ":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.PICTURE_ADJUST
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.PICTURE_ADJUST)
                     case SimpleCommands.REMOTE_HIDE | "REMOTE_HIDE":
-                        res = await jvc.send_command(
-                            "remote", code=jvc_cmd.Remote.HIDE
-                        )
+                        await jvc.send_command("remote", code=jvc_cmd.Remote.HIDE)
                     case SimpleCommands.LENS_MEMORY_1 | "LENS_MEMORY_1":
                         # Lens memory commands take a long time - run in background to avoid timeout
                         asyncio.create_task(
@@ -321,224 +286,219 @@ class JVCRemote(RemoteEntity):
                             )
                         )
                     case SimpleCommands.PICTURE_MODE_FILM | "PICTURE_MODE_FILM":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.FILM,
                         )
                     case SimpleCommands.PICTURE_MODE_CINEMA | "PICTURE_MODE_CINEMA":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.CINEMA,
                         )
                     case SimpleCommands.PICTURE_MODE_NATURAL | "PICTURE_MODE_NATURAL":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.NATURAL,
                         )
                     case SimpleCommands.PICTURE_MODE_HDR10 | "PICTURE_MODE_HDR10":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.HDR10,
                         )
                     case SimpleCommands.PICTURE_MODE_THX | "PICTURE_MODE_THX":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.THX,
                         )
                     case SimpleCommands.PICTURE_MODE_USER1 | "PICTURE_MODE_USER1":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.USER_1,
                         )
                     case SimpleCommands.PICTURE_MODE_USER2 | "PICTURE_MODE_USER2":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.USER_2,
                         )
                     case SimpleCommands.PICTURE_MODE_USER3 | "PICTURE_MODE_USER3":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.USER_3,
                         )
                     case SimpleCommands.PICTURE_MODE_USER4 | "PICTURE_MODE_USER4":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.USER_4,
                         )
                     case SimpleCommands.PICTURE_MODE_USER5 | "PICTURE_MODE_USER5":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.USER_5,
                         )
                     case SimpleCommands.PICTURE_MODE_USER6 | "PICTURE_MODE_USER6":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.USER_6,
                         )
                     case SimpleCommands.PICTURE_MODE_HLG | "PICTURE_MODE_HLG":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.HLG,
                         )
-                    case (
-                        SimpleCommands.PICTURE_MODE_FRAME_ADAPT_HDR
-                        | "PICTURE_MODE_FRAME_ADAPT_HDR"
-                    ):
-                        res = await jvc.send_command(
+                    case SimpleCommands.PICTURE_MODE_FRAME_ADAPT_HDR | "PICTURE_MODE_FRAME_ADAPT_HDR":
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.FRAME_ADAPT_HDR,
                         )
                     case SimpleCommands.PICTURE_MODE_HDR10P | "PICTURE_MODE_HDR10P":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.HDR10_PLUS,
                         )
                     case SimpleCommands.PICTURE_MODE_PANA_PQ | "PICTURE_MODE_PANA_PQ":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.PictureMode,
                             value=jvc_cmd.PictureMode.PANA_PQ,
                         )
                     case SimpleCommands.LOW_LATENCY_ON | "LOW_LATENCY_ON":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.LowLatencyMode,
                             value=jvc_cmd.LowLatencyMode.ON,
                         )
                     case SimpleCommands.LOW_LATENCY_OFF | "LOW_LATENCY_OFF":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.LowLatencyMode,
                             value=jvc_cmd.LowLatencyMode.OFF,
                         )
                     case SimpleCommands.MASK_OFF | "MASK_OFF":
-                        res = await jvc.send_command(
-                            "operation", cmd_class=jvc_cmd.Mask, value=jvc_cmd.Mask.OFF
-                        )
+                        await jvc.send_command("operation", cmd_class=jvc_cmd.Mask, value=jvc_cmd.Mask.OFF)
                     case SimpleCommands.MASK_CUSTOM1 | "MASK_CUSTOM1":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Mask,
                             value=jvc_cmd.Mask.CUSTOM_1,
                         )
                     case SimpleCommands.MASK_CUSTOM2 | "MASK_CUSTOM2":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Mask,
                             value=jvc_cmd.Mask.CUSTOM_2,
                         )
                     case SimpleCommands.MASK_CUSTOM3 | "MASK_CUSTOM3":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Mask,
                             value=jvc_cmd.Mask.CUSTOM_3,
                         )
                     case SimpleCommands.LAMP_LOW | "LAMP_LOW":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.LightPower,
                             value=jvc_cmd.LightPower.LOW,
                         )
                     case SimpleCommands.LAMP_MID | "LAMP_MID":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.LightPower,
                             value=jvc_cmd.LightPower.MID,
                         )
                     case SimpleCommands.LAMP_HIGH | "LAMP_HIGH":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.LightPower,
                             value=jvc_cmd.LightPower.HIGH,
                         )
                     case SimpleCommands.LENS_APERTURE_OFF | "LENS_APERTURE_OFF":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.IntelligentLensAperture,
                             value=jvc_cmd.IntelligentLensAperture.OFF,
                         )
                     case SimpleCommands.LENS_APERTURE_AUTO1 | "LENS_APERTURE_AUTO1":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.IntelligentLensAperture,
                             value=jvc_cmd.IntelligentLensAperture.AUTO_1,
                         )
                     case SimpleCommands.LENS_APERTURE_AUTO2 | "LENS_APERTURE_AUTO2":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.IntelligentLensAperture,
                             value=jvc_cmd.IntelligentLensAperture.AUTO_2,
                         )
                     case SimpleCommands.LENS_ANIMORPHIC_OFF | "LENS_ANIMORPHIC_OFF":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Anamorphic,
                             value=jvc_cmd.Anamorphic.OFF,
                         )
                     case SimpleCommands.LENS_ANIMORPHIC_A | "LENS_ANIMORPHIC_A":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Anamorphic,
                             value=jvc_cmd.Anamorphic.A,
                         )
                     case SimpleCommands.LENS_ANIMORPHIC_B | "LENS_ANIMORPHIC_B":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Anamorphic,
                             value=jvc_cmd.Anamorphic.B,
                         )
                     case SimpleCommands.LENS_ANIMORPHIC_C | "LENS_ANIMORPHIC_C":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Anamorphic,
                             value=jvc_cmd.Anamorphic.C,
                         )
                     case SimpleCommands.LENS_ANIMORPHIC_D | "LENS_ANIMORPHIC_D":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.Anamorphic,
                             value=jvc_cmd.Anamorphic.D,
                         )
                     case SimpleCommands.CONTENT_TYPE_AUTO | "CONTENT_TYPE_AUTO":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.ContentType,
                             value=jvc_cmd.ContentType.AUTO,
                         )
                     case SimpleCommands.CONTENT_TYPE_SDR | "CONTENT_TYPE_SDR":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.ContentType,
                             value=jvc_cmd.ContentType.SDR,
                         )
                     case SimpleCommands.CONTENT_TYPE_HDR10 | "CONTENT_TYPE_HDR10":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.ContentType,
                             value=jvc_cmd.ContentType.HDR10,
                         )
                     case SimpleCommands.CONTENT_TYPE_HDR10P | "CONTENT_TYPE_HDR10P":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.ContentType,
                             value=jvc_cmd.ContentType.HDR10_PLUS,
                         )
                     case SimpleCommands.CONTENT_TYPE_HLG | "CONTENT_TYPE_HLG":
-                        res = await jvc.send_command(
+                        await jvc.send_command(
                             "operation",
                             cmd_class=jvc_cmd.ContentType,
                             value=jvc_cmd.ContentType.HLG,
@@ -549,18 +509,15 @@ class JVCRemote(RemoteEntity):
                     commands = params.get("sequence", [])
                 else:
                     commands = []
-                res = StatusCodes.OK
                 for command in commands:
-                    res = await self.handle_command(
-                        Commands.SEND_CMD, {"command": command, "params": params}
-                    )
+                    status = await self.handle_command(Commands.SEND_CMD, {"command": command, "params": params})
                     if delay > 0:
                         await asyncio.sleep(delay)
             else:
                 return StatusCodes.NOT_IMPLEMENTED
             if delay > 0 and cmd_id != Commands.SEND_CMD_SEQUENCE:
                 await asyncio.sleep(delay)
-            return res if res else StatusCodes.OK
+            return status
         except Exception as ex:  # pylint: disable=broad-except
             _LOG.error("Error executing remote command %s: %s", cmd_id, ex)
             return ucapi.StatusCodes.BAD_REQUEST

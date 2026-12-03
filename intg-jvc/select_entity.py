@@ -7,12 +7,13 @@ Select entity functions for the JVC integration.
 import logging
 from typing import Any
 
-from const import JVCConfig, SelectConfig
-from projector import JVCProjector
 from ucapi import EntityTypes, StatusCodes
 from ucapi.select import Attributes, Commands, States
 from ucapi_framework import create_entity_id
 from ucapi_framework.entities import SelectEntity
+
+from const import JVCConfig, SelectConfig
+from projector import JVCProjector
 
 _LOG = logging.getLogger(__name__)
 
@@ -37,9 +38,7 @@ class JVCSelect(SelectEntity):
         self._select_id = select_config.identifier
 
         # Set entity_id for FrameworkEntity mixin
-        self._entity_id = create_entity_id(
-            EntityTypes.SELECT, config_device.identifier, select_config.identifier
-        )
+        self._entity_id = create_entity_id(EntityTypes.SELECT, config_device.identifier, select_config.identifier)
 
         super().__init__(
             self._entity_id,
@@ -82,27 +81,21 @@ class JVCSelect(SelectEntity):
         match cmd_id:
             case Commands.SELECT_OPTION:
                 if params and "option" in params:
-                    success = await self._device.select_option(
-                        self._select_id, params["option"]
-                    )
+                    success = await self._device.select_option(self._select_id, params["option"])
                     return StatusCodes.OK if success else StatusCodes.SERVER_ERROR
                 return StatusCodes.BAD_REQUEST
 
             case Commands.SELECT_FIRST:
                 options = self.attributes.get(Attributes.OPTIONS, [])
                 if options:
-                    success = await self._device.select_option(
-                        self._select_id, options[0]
-                    )
+                    success = await self._device.select_option(self._select_id, options[0])
                     return StatusCodes.OK if success else StatusCodes.SERVER_ERROR
                 return StatusCodes.BAD_REQUEST
 
             case Commands.SELECT_LAST:
                 options = self.attributes.get(Attributes.OPTIONS, [])
                 if options:
-                    success = await self._device.select_option(
-                        self._select_id, options[-1]
-                    )
+                    success = await self._device.select_option(self._select_id, options[-1])
                     return StatusCodes.OK if success else StatusCodes.SERVER_ERROR
                 return StatusCodes.BAD_REQUEST
 
@@ -113,14 +106,10 @@ class JVCSelect(SelectEntity):
                     cycle = params.get("cycle", False) if params else False
                     current_idx = options.index(current)
                     if current_idx < len(options) - 1:
-                        success = await self._device.select_option(
-                            self._select_id, options[current_idx + 1]
-                        )
+                        success = await self._device.select_option(self._select_id, options[current_idx + 1])
                         return StatusCodes.OK if success else StatusCodes.SERVER_ERROR
                     elif cycle:
-                        success = await self._device.select_option(
-                            self._select_id, options[0]
-                        )
+                        success = await self._device.select_option(self._select_id, options[0])
                         return StatusCodes.OK if success else StatusCodes.SERVER_ERROR
                 return StatusCodes.BAD_REQUEST
 
@@ -131,14 +120,10 @@ class JVCSelect(SelectEntity):
                     cycle = params.get("cycle", False) if params else False
                     current_idx = options.index(current)
                     if current_idx > 0:
-                        success = await self._device.select_option(
-                            self._select_id, options[current_idx - 1]
-                        )
+                        success = await self._device.select_option(self._select_id, options[current_idx - 1])
                         return StatusCodes.OK if success else StatusCodes.SERVER_ERROR
                     elif cycle:
-                        success = await self._device.select_option(
-                            self._select_id, options[-1]
-                        )
+                        success = await self._device.select_option(self._select_id, options[-1])
                         return StatusCodes.OK if success else StatusCodes.SERVER_ERROR
                 return StatusCodes.BAD_REQUEST
 

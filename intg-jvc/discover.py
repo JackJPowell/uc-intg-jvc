@@ -12,9 +12,7 @@ _LOG = logging.getLogger(__name__)
 class JVCProjectorDiscovery(SDDPDiscovery):
     """Discover JVC Projectors in local network using SDDP protocol."""
 
-    def parse_sddp_response(
-        self, datagram: Any, response_info: Any
-    ) -> DiscoveredDevice | None:
+    def parse_sddp_response(self, datagram: Any, response_info: Any) -> DiscoveredDevice | None:
         """
         Parse SDDP response into DiscoveredDevice.
 
@@ -27,9 +25,7 @@ class JVCProjectorDiscovery(SDDPDiscovery):
             ip_address = datagram.hdr_from[0]
 
             # Extract device type (model/series information)
-            device_type = (
-                datagram.hdr_type if hasattr(datagram, "hdr_type") else "JVC Projector"
-            )
+            device_type = datagram.hdr_type if hasattr(datagram, "hdr_type") else "JVC Projector"
 
             identifier = f"jvc_{ip_address.replace('.', '_')}"
 

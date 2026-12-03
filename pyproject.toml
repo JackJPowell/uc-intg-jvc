@@ -13,11 +13,49 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = [
-    "pylint",
-    "flake8-docstrings",
-    "flake8",
-    "black",
-    "isort",
-]
+test = ["pytest", "pytest-cov"]
+lint = ["ruff"]
+typing = ["mypy"]
 build = ["pyinstaller>=6,<7", "pip-licenses"]
+dev = [
+    {include-group = "test"},
+    {include-group = "lint"},
+    {include-group = "typing"},
+    {include-group = "build"},
+]
+
+[tool.ruff]
+# Match the minimum supported version in requires-python (uv uses 3.14 locally).
+target-version = "py311"
+line-length = 120
+include = ["intg-jvc/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["const", "discover", "driver", "media_player", "number_entity", "projector", "remote", "select_entity", "sensor", "setup"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["intg-jvc"]
+exclude = '(^|/)(tests|dist)/'
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# Check application code without following runtime dependencies into their source.
+module = [
+    "ucapi", "ucapi.*",
+    "ucapi_framework", "ucapi_framework.*",
+    "jvcprojector", "jvcprojector.*",
+    "pyee", "pyee.*",
+    "sddp_discovery_protocol", "sddp_discovery_protocol.*",
+]
+follow_imports = "skip"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["intg-jvc"]

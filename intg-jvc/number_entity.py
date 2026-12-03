@@ -3,12 +3,13 @@
 import math
 from typing import Any
 
-from const import JVCConfig, NumberConfig
-from projector import JVCProjector
 from ucapi import EntityTypes, StatusCodes, media_player
 from ucapi.number import Attributes, Commands, DisplayMode, Features, Options, States
 from ucapi_framework import create_entity_id
 from ucapi_framework.entities import NumberEntity
+
+from const import JVCConfig, NumberConfig
+from projector import JVCProjector
 
 
 class JVCNumber(NumberEntity):

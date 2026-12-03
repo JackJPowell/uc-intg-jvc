@@ -15,16 +15,17 @@ from unittest.mock import AsyncMock, Mock, patch
 # The driver is a source directory rather than an installed Python package.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "intg-jvc"))
 
-from const import SELECTS, SENSORS, JVCConfig
 from jvcprojector import command
 from jvcprojector.error import JvcProjectorError
-from number_entity import JVCNumber
-from projector import JVCProjector
-from sensor import JVCSensor
 from ucapi import EntityTypes, StatusCodes, media_player
 from ucapi.number import Commands, Options, States
 from ucapi.sensor import DeviceClasses
 from ucapi_framework import create_entity_id
+
+from const import SELECTS, SENSORS, JVCConfig
+from number_entity import JVCNumber
+from projector import JVCProjector
+from sensor import JVCSensor
 
 
 class DriverImportTests(unittest.TestCase):

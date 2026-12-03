@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- Use `/opt/venv/bin/python` for Docker startup and development reloads, forward entrypoint arguments, and verify runtime imports during image builds. Existing deployments should clear or update custom startup commands while preserving their `/config` volume.
+
+### Changed
+
+- Migrate Build & Release to `uc-intg-build@v1`, using its default `uc-intg-jvc-<version>-aarch64.tar.gz` archive name and retaining the existing Docker image name; manual publishing now requires an existing release tag.
+- Align development dependency groups and Ruff, mypy, and pytest defaults with uc-intg-demo.
+
 ## v1.4.1
 
 ### Fixed

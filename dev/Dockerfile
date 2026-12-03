@@ -10,5 +10,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends npm \
     && npm install -g nodemon && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-install-project
+RUN /opt/venv/bin/python -c "import ucapi, ucapi_framework, jvcprojector, pyee, sddp_discovery_protocol"
 COPY . .
-CMD ["python3", "-u", "intg-jvc/driver.py"]
+CMD ["/opt/venv/bin/python", "-u", "intg-jvc/driver.py"]

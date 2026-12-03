@@ -71,6 +71,14 @@ services:
      restart: unless-stopped
 ```
 
+Images run the locked dependencies with `/opt/venv/bin/python`, even if a
+deployment preserves an older `PATH`. After upgrading an existing deployment,
+remove any persisted custom startup command to use the image default, or replace
+it with `/opt/venv/bin/python -u intg-jvc/driver.py` (and any existing arguments).
+Update development reload overrides to use that interpreter in nodemon's `--exec`
+as well. When recreating containers, keep the existing host directory or named
+volume mounted at `/config`; do not delete the configuration volume.
+
 
 ### Local development
 
@@ -82,8 +90,8 @@ uv run --locked python intg-jvc/driver.py
 ```
 
 Python 3.14 is selected by `.python-version`. Runtime dependencies live in
-`pyproject.toml`; development tools are in `dev`, and packaging tools in `build`.
-Use `uv add LIBRARY` or `uv add --dev TOOL`, and commit both `pyproject.toml` and
+`pyproject.toml`; `dev` includes the `test`, `lint`, `typing`, and `build` groups.
+Use `uv add LIBRARY` or `uv add --group GROUP TOOL`, and commit both `pyproject.toml` and
 `uv.lock`. See [code guidelines](docs/code_guidelines.md) for tool commands.
 
 For the simulator and reload-on-change development container:
@@ -98,18 +106,31 @@ When upgrading Python, change `.python-version` and both Docker base images toge
 
 ### Building and releasing
 
+Builds use the same [uc-intg-build reusable workflow](https://github.com/JackJPowell/uc-intg-build)
+as uc-intg-demo, tracking its compatible `v1` releases. It reads Python 3.14 from
+`.python-version` and installs locked dependencies from `uv.lock`. Tests, Ruff
+lint/format checks, and mypy must pass before packaging. `pyproject.toml` scopes
+Ruff to `intg-jvc` and `tests` and mypy to `intg-jvc`.
+
 Keep `driver.json` and `pyproject.toml` versions aligned, and add the version's notes
 to `CHANGELOG.md`. Run `./setup.sh` to enable the existing tag version check hook.
-Push a `v<version>` tag, or run **Build & Release** manually with a version such as
-`1.4.0` (without `v`). Both paths create a public release tagged `v<version>` with
-changelog notes, an ARM64 installation archive, and `jvc_projector_driver.hash`.
-The GHCR image keeps its existing destination and `latest` tag, plus `v<version>`
-for both tag and manual releases. Docker amd64/arm64 builds run alongside the
-binary build; the release waits for both.
+Pushing a matching `v<version>` tag builds and publishes the release and Docker image.
+For a manual **Build & Release** run, select the intended commit/ref and supply its
+existing tag (including `v`) as `release-tag` to publish. Leave `release-tag` blank
+to build and validate without publishing, or select `dry-run` to suppress all
+publication even when a tag is supplied. Manual runs no longer create tags from a
+version input.
 
-The native binary job uses `ubuntu-22.04-arm` (glibc 2.35) and Python 3.14 for
-Remote devices with glibc 2.38. See the [GitHub runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
-and [PyInstaller compatibility guidance](https://www.pyinstaller.org/en/stable/usage.html#making-gnu-linux-apps-forward-compatible).
+The shared workflow builds a native ARM64 installation archive on `ubuntu-24.04-arm`
+and rejects bundles requiring GLIBC symbols newer than 2.38. The repository name
+provides the default integration name, `jvc`, producing
+`uc-intg-jvc-<version>-aarch64.tar.gz`; its checksum asset remains
+`jvc_projector_driver.hash`. The shared checksum format is `<digest>  <archive filename>`.
+Matching changelog notes are used when available, otherwise GitHub generates notes.
+Docker builds retain `ghcr.io/jackjpowell/uc-intg-jvc` for amd64/arm64. Stable
+releases receive their version tag and `latest`; prereleases receive only their
+version tag. The release waits for successful packaging and Docker publication.
+
 To build locally on a compatible ARM64 host:
 
 ```shell
@@ -120,9 +141,8 @@ uv run --locked --no-dev --group build pyinstaller \
 ```
 
 CI packages the onedir output as
-`uc-intg-jvc_projector_driver-<version>-aarch64.tar.gz`, with `driver.json` and
-`bin/driver` at the archive root and libraries in `bin/_internal/`. The checksum
-line retains the installer format `sha256  <digest>  <archive filename>`.
+`uc-intg-jvc-<version>-aarch64.tar.gz`, with `driver.json` and
+`bin/driver` at the archive root and libraries in `bin/_internal/`.
 Local checks must not publish images, tags, or releases. Before accepting a release,
 verify the native ARM64 CI build, glibc symbol requirements of the interpreter,
 bootloader and bundled libraries (all must be at most 2.38), both Docker

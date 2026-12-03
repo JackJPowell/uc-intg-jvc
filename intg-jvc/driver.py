@@ -9,6 +9,8 @@ import asyncio
 import logging
 import os
 
+from ucapi_framework import BaseConfigManager, BaseIntegrationDriver, get_config_path
+
 from const import JVCConfig
 from discover import JVCProjectorDiscovery
 from media_player import JVCMediaPlayer
@@ -18,12 +20,11 @@ from remote import JVCRemote
 from select_entity import JVCSelect
 from sensor import JVCSensor
 from setup import JVCSetupFlow
-from ucapi_framework import BaseConfigManager, BaseIntegrationDriver, get_config_path
 
 _LOG = logging.getLogger("driver")
 
 
-async def main():
+async def main() -> None:
     """Start the Remote Two integration driver."""
     logging.basicConfig()
 
@@ -41,18 +42,9 @@ async def main():
         entity_classes=[
             JVCMediaPlayer,
             JVCRemote,
-            lambda cfg, dev: [
-                JVCSensor(cfg, dev, sensor_config)
-                for sensor_config in dev.sensors.values()
-            ],
-            lambda cfg, dev: [
-                JVCNumber(cfg, dev, number_config)
-                for number_config in dev.numbers.values()
-            ],
-            lambda cfg, dev: [
-                JVCSelect(cfg, dev, select_config)
-                for select_config in dev.selects.values()
-            ],
+            lambda cfg, dev: [JVCSensor(cfg, dev, sensor_config) for sensor_config in dev.sensors.values()],
+            lambda cfg, dev: [JVCNumber(cfg, dev, number_config) for number_config in dev.numbers.values()],
+            lambda cfg, dev: [JVCSelect(cfg, dev, select_config) for select_config in dev.selects.values()],
         ],
     )
     driver.config_manager = BaseConfigManager(

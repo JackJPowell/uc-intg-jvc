@@ -1,4 +1,4 @@
 #!/bin/bash
 set -e
 cd /app
-exec python3 -u intg-jvc/driver.py
+exec /opt/venv/bin/python -u intg-jvc/driver.py "$@"

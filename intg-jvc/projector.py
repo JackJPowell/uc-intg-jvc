@@ -10,7 +10,6 @@ from asyncio import AbstractEventLoop
 from copy import copy
 from typing import Any
 
-from const import SELECTS, SENSORS, JVCConfig, NumberConfig, SelectConfig, SensorConfig
 from jvcprojector import JvcProjector
 from jvcprojector import command as jvc_cmd
 from jvcprojector.command.base import Command as JvcCommand
@@ -34,6 +33,8 @@ from ucapi_framework.helpers import (
     SelectAttributes,
     SensorAttributes,
 )
+
+from const import SELECTS, SENSORS, JVCConfig, NumberConfig, SelectConfig, SensorConfig
 
 _LOG = logging.getLogger(__name__)
 
@@ -129,11 +130,7 @@ class JVCProjector(ExternalClientDevice):
     @property
     def log_id(self) -> str:
         """Return a log identifier."""
-        return (
-            self._device_config.name
-            if self._device_config.name
-            else self._device_config.identifier
-        )
+        return self._device_config.name if self._device_config.name else self._device_config.identifier
 
     # ─────────────────────────────────────────────────────────────────
     # ExternalClientDevice abstract methods
@@ -182,10 +179,7 @@ class JVCProjector(ExternalClientDevice):
 
         # Discover and store capabilities if not already loaded from config (upgrade case)
         # Only attempt discovery if projector is ON
-        if (
-            not self._capabilities_retrieved
-            and self._state_values["power"] == media_player.States.ON
-        ):
+        if not self._capabilities_retrieved and self._state_values["power"] == media_player.States.ON:
             await self.discover_capabilities()
             self._store_capabilities_and_spec_in_config()
             # Only create sensor entities if use_sensors is enabled
@@ -195,10 +189,9 @@ class JVCProjector(ExternalClientDevice):
 
                 # Create sensor entities and register them
                 sensor_entities: list[JVCSensor] = [
-                    JVCSensor(self.device_config, self, sensor_config)
-                    for sensor_config in self.sensors.values()
+                    JVCSensor(self.device_config, self, sensor_config) for sensor_config in self.sensors.values()
                 ]
-                self.driver.add_entities(sensor_entities)  # type:ignore[arg-type]
+                self.driver.add_entities(sensor_entities)  # ty: ignore[invalid-argument-type]
 
             # Create select entities
             if self.driver and self.selects:
@@ -207,20 +200,16 @@ class JVCProjector(ExternalClientDevice):
 
                 # Create select entities and register them
                 select_entities: list[JVCSelect] = [
-                    JVCSelect(self.device_config, self, select_config)
-                    for select_config in self.selects.values()
+                    JVCSelect(self.device_config, self, select_config) for select_config in self.selects.values()
                 ]
-                self.driver.add_entities(select_entities)  # type: ignore[arg-type]
+                self.driver.add_entities(select_entities)  # ty: ignore[invalid-argument-type]
 
             if self.driver and self.numbers:
                 # Import here to avoid circular dependency
                 from number_entity import JVCNumber
 
                 self.driver.add_entities(
-                    [
-                        JVCNumber(self.device_config, self, config)
-                        for config in self.numbers.values()
-                    ]
+                    [JVCNumber(self.device_config, self, config) for config in self.numbers.values()]
                 )
 
         # Get input if projector is on
@@ -231,9 +220,7 @@ class JVCProjector(ExternalClientDevice):
                     self._state_values["input"] = input_value.upper()
 
         # Keep configured sensors current while the projector is connected.
-        if (self.sensors or self.numbers) and (
-            self._sensor_poll_task is None or self._sensor_poll_task.done()
-        ):
+        if (self.sensors or self.numbers) and (self._sensor_poll_task is None or self._sensor_poll_task.done()):
             self._sensor_poll_task = asyncio.create_task(self._poll_sensors())
 
         self.push_update()
@@ -534,30 +521,18 @@ class JVCProjector(ExternalClientDevice):
             and config.minimum <= value * config.scale <= config.maximum
         )
         return {
-            NumberAttributes.STATE: NumberStates.ON
-            if available
-            else NumberStates.UNAVAILABLE,
+            NumberAttributes.STATE: NumberStates.ON if available else NumberStates.UNAVAILABLE,
             NumberAttributes.VALUE: round(value * config.scale, 6)
-            if available
+            if isinstance(value, (int, float)) and available
             else None,
         }
 
-    async def set_number_value(
-        self, number_id: str, value: float, *, relative: bool = False
-    ) -> bool:
+    async def set_number_value(self, number_id: str, value: float, *, relative: bool = False) -> bool:
         """Serialize adjustment and readback, using the projector's actual value."""
         config = self.numbers.get(number_id)
-        if (
-            config is None
-            or self._client is None
-            or self.state != media_player.States.ON
-        ):
+        if config is None or self._client is None or self.state != media_player.States.ON:
             return False
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             return False
         if not relative and not config.minimum <= value <= config.maximum:
             return False
@@ -566,27 +541,15 @@ class JVCProjector(ExternalClientDevice):
                 if self.state != media_player.States.ON:
                     return False
                 if relative:
-                    current = (
-                        float(await self._client.get(config.command_class))
-                        * config.scale
-                    )
-                    if (
-                        not math.isfinite(current)
-                        or not config.minimum <= current <= config.maximum
-                    ):
+                    current = float(await self._client.get(config.command_class)) * config.scale
+                    if not math.isfinite(current) or not config.minimum <= current <= config.maximum:
                         raise ValueError("Invalid laser power reading")
                     value = max(config.minimum, min(config.maximum, current + value))
-                value = (
-                    config.minimum
-                    + round((value - config.minimum) / config.step) * config.step
-                )
+                value = config.minimum + round((value - config.minimum) / config.step) * config.step
                 await self._client.set(config.command_class, value / config.scale)
                 # Read back instead of assuming the requested value was applied.
                 actual = float(await self._client.get(config.command_class))
-                if (
-                    not math.isfinite(actual)
-                    or not config.minimum <= actual * config.scale <= config.maximum
-                ):
+                if not math.isfinite(actual) or not config.minimum <= actual * config.scale <= config.maximum:
                     raise ValueError("Invalid laser power readback")
                 self._state_values[number_id] = actual
             self.push_update()
@@ -781,31 +744,25 @@ class JVCProjector(ExternalClientDevice):
         configured_ids = {
             entity.id
             for entity_type in (EntityTypes.SENSOR, EntityTypes.NUMBER)
-            for entity in self.driver.filter_entities_by_type(
-                entity_type, source=EntitySource.CONFIGURED
-            )
+            for entity in self.driver.filter_entities_by_type(entity_type, source=EntitySource.CONFIGURED)
         }
         return {
             reading_id: config
             for reading_id, config in readings.items()
             if (
                 reading_id in self.sensors
-                and create_entity_id(EntityTypes.SENSOR, self.identifier, reading_id)
-                in configured_ids
+                and create_entity_id(EntityTypes.SENSOR, self.identifier, reading_id) in configured_ids
             )
             or (
                 reading_id in self.numbers
-                and create_entity_id(EntityTypes.NUMBER, self.identifier, reading_id)
-                in configured_ids
+                and create_entity_id(EntityTypes.NUMBER, self.identifier, reading_id) in configured_ids
             )
         }
 
     async def _get_sensor_value(self, sensor_config: SensorConfig) -> str | int | float:
         """Query a sensor value, applying a timeout override when configured."""
         if sensor_config.query_timeout is None:
-            return sensor_config.value_type(
-                await self._client.get(sensor_config.query_command)
-            )
+            return sensor_config.value_type(await self._client.get(sensor_config.query_command))
 
         device = getattr(self._client, "_device", None)
         conn = getattr(device, "_conn", None)
@@ -820,9 +777,7 @@ class JVCProjector(ExternalClientDevice):
         original_timeout = conn._timeout
         conn._timeout = sensor_config.query_timeout
         try:
-            return sensor_config.value_type(
-                await self._client.get(sensor_config.query_command)
-            )
+            return sensor_config.value_type(await self._client.get(sensor_config.query_command))
         finally:
             conn._timeout = original_timeout
 
@@ -845,17 +800,13 @@ class JVCProjector(ExternalClientDevice):
         """Refresh signal information after an input change has settled."""
         if self._source_update_task and not self._source_update_task.done():
             self._source_update_task.cancel()
-        self._source_update_task = asyncio.create_task(
-            self._delayed_sensor_update(SOURCE_SETTLE_DELAY)
-        )
+        self._source_update_task = asyncio.create_task(self._delayed_sensor_update(SOURCE_SETTLE_DELAY))
 
     def _schedule_warmup_sensor_update(self) -> None:
         """Refresh sensors after the projector has warmed up."""
         if self._warmup_update_task and not self._warmup_update_task.done():
             self._warmup_update_task.cancel()
-        self._warmup_update_task = asyncio.create_task(
-            self._delayed_sensor_update(WARMUP_SENSOR_DELAY)
-        )
+        self._warmup_update_task = asyncio.create_task(self._delayed_sensor_update(WARMUP_SENSOR_DELAY))
 
     @staticmethod
     async def _cancel_task(task: asyncio.Task | None) -> None:
@@ -892,8 +843,7 @@ class JVCProjector(ExternalClientDevice):
         value = self._state_values.get(sensor_id)
         state = (
             SensorStates.ON
-            if value is not None
-            and self._state_values.get("power") == media_player.States.ON
+            if value is not None and self._state_values.get("power") == media_player.States.ON
             else SensorStates.UNAVAILABLE
         )
         return SensorAttributes(
@@ -915,9 +865,7 @@ class JVCProjector(ExternalClientDevice):
         if select_id not in self.selects:
             return None
         state = (
-            SelectStates.ON
-            if self._state_values.get("power") == media_player.States.ON
-            else SelectStates.UNAVAILABLE
+            SelectStates.ON if self._state_values.get("power") == media_player.States.ON else SelectStates.UNAVAILABLE
         )
         return SelectAttributes(
             STATE=state,

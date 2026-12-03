@@ -7,12 +7,13 @@ Sensor entity functions for the JVC integration.
 import logging
 from typing import Any
 
-from const import JVCConfig, SensorConfig
-from projector import JVCProjector
 from ucapi import EntityTypes
 from ucapi.sensor import Attributes, States
 from ucapi_framework import create_entity_id
 from ucapi_framework.entities import SensorEntity
+
+from const import JVCConfig, SensorConfig
+from projector import JVCProjector
 
 _LOG = logging.getLogger(__name__)
 
@@ -37,9 +38,7 @@ class JVCSensor(SensorEntity):
         self._sensor_id = sensor_config.identifier
 
         # Set entity_id for FrameworkEntity mixin
-        self._entity_id = create_entity_id(
-            EntityTypes.SENSOR, config_device.identifier, sensor_config.identifier
-        )
+        self._entity_id = create_entity_id(EntityTypes.SENSOR, config_device.identifier, sensor_config.identifier)
 
         attributes: dict[str, Any] = {
             Attributes.STATE: States.UNAVAILABLE,

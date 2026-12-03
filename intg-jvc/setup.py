@@ -4,11 +4,12 @@ import logging
 from ipaddress import ip_address
 from typing import Any
 
-from const import JVCConfig
 from jvcprojector import JvcProjector, command
 from jvcprojector.error import JvcProjectorError
 from ucapi import IntegrationSetupError, RequestUserInput, SetupError
 from ucapi_framework import BaseSetupFlow
+
+from const import JVCConfig
 
 _LOG = logging.getLogger(__name__)
 
@@ -37,9 +38,7 @@ class JVCSetupFlow(BaseSetupFlow[JVCConfig]):
                     "field": {
                         "label": {
                             "value": {
-                                "en": (
-                                    "Please supply the IP address or Hostname of your JVC Projector."
-                                ),
+                                "en": ("Please supply the IP address or Hostname of your JVC Projector."),
                             }
                         }
                     },
@@ -100,9 +99,7 @@ class JVCSetupFlow(BaseSetupFlow[JVCConfig]):
             },
         ]
 
-    async def query_device(
-        self, input_values: dict[str, Any]
-    ) -> JVCConfig | SetupError | RequestUserInput:
+    async def query_device(self, input_values: dict[str, Any]) -> JVCConfig | SetupError | RequestUserInput:
         """
         Create JVC device configuration from manual entry.
 
@@ -153,9 +150,7 @@ class JVCSetupFlow(BaseSetupFlow[JVCConfig]):
                 # Get capabilities to store in config
                 _LOG.debug("Requesting capabilities")
                 capabilities_dict = jvc.capabilities()
-                capabilities_list = (
-                    list(capabilities_dict.keys()) if capabilities_dict else []
-                )
+                capabilities_list = list(capabilities_dict.keys()) if capabilities_dict else []
                 _LOG.debug("Capabilities: %d commands", len(capabilities_list))
             finally:
                 _LOG.debug("Disconnecting from %s", address)
