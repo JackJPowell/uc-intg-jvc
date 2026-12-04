@@ -1,24 +1,9 @@
-name: "Build & Release"
+name: JVC Build
 
-"on":
+on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      release-tag:
-        description: "Existing tag at the selected commit to publish (blank builds only)"
-        required: false
-        default: ""
-        type: string
-      dry-run:
-        description: "Build and validate without publishing images or a release"
-        required: false
-        default: false
-        type: boolean
-
-permissions:
-  contents: read
-  actions: read
 
 jobs:
   build:
@@ -29,5 +14,3 @@ jobs:
       packages: write
     with:
       pyinstaller-args: '["--strip", "--collect-all", "zeroconf"]'
-      release-tag: ${{ inputs.release-tag || '' }}
-      dry-run: ${{ inputs.dry-run || false }}
