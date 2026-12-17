@@ -7,6 +7,7 @@ import asyncio
 import logging
 import math
 from asyncio import AbstractEventLoop
+from collections.abc import Coroutine
 from copy import copy
 from typing import Any
 
@@ -15,7 +16,7 @@ from jvcprojector import command as jvc_cmd
 from jvcprojector.command.base import Command as JvcCommand
 from jvcprojector.command.base import LaserPowerParameter
 from jvcprojector.command.command import SPECIFICATIONS
-from jvcprojector.error import JvcProjectorError
+from jvcprojector.error import JvcProjectorConnectionError, JvcProjectorError, JvcProjectorTimeoutError
 from ucapi import EntityTypes, media_player
 from ucapi.number import Attributes as NumberAttributes
 from ucapi.number import States as NumberStates
@@ -68,6 +69,8 @@ class JVCProjector(ExternalClientDevice):
             driver=driver,
         )
         self._projector_lock = asyncio.Lock()
+        self._tasks: set[asyncio.Task[None]] = set()
+        self._closing = False
         self._sensor_poll_task: asyncio.Task | None = None
         self._source_update_task: asyncio.Task | None = None
         self._warmup_update_task: asyncio.Task | None = None
@@ -146,14 +149,16 @@ class JVCProjector(ExternalClientDevice):
         )
 
     async def connect_client(self) -> None:
-        """Connect to the JVC projector and initialize state."""
+        """Finish required initialization before the framework publishes readiness."""
+        self._closing = False
         try:
             _LOG.debug(
                 "[%s] Attempting to connect to projector at %s",
                 self.name,
                 self.address,
             )
-            await self._client.connect()
+            async with self._projector_lock:
+                await self._client.connect()
             _LOG.debug("[%s] Connection established successfully", self.name)
         except JvcProjectorError as err:
             _LOG.error(
@@ -166,7 +171,8 @@ class JVCProjector(ExternalClientDevice):
         # Get initial power state
         try:
             _LOG.debug("[%s] Querying power state", self.name)
-            power_str = await self._client.get(jvc_cmd.Power)
+            async with self._projector_lock:
+                power_str = await self._client.get(jvc_cmd.Power)
             self._state_values["power"] = self._convert_power_state(str(power_str))
             _LOG.debug("[%s] Power state: %s", self.name, self._state_values["power"])
         except JvcProjectorError as err:
@@ -177,8 +183,22 @@ class JVCProjector(ExternalClientDevice):
             )
             raise
 
-        # Discover and store capabilities if not already loaded from config (upgrade case)
-        # Only attempt discovery if projector is ON
+        await self._initialize_entities()
+
+        # Get input if projector is on
+        if self._state_values["power"] == media_player.States.ON:
+            async with self._projector_lock:
+                input_value = await self._client.get(jvc_cmd.Input)
+                if input_value:
+                    self._state_values["input"] = input_value.upper()
+
+        # Always monitor operational health, including standby and sensor-disabled devices.
+        # JvcLib deliberately closes idle sockets, so socket existence is not health.
+        self._sensor_poll_task = self._start_task(self._poll_sensors())
+        self.push_update()
+
+    async def _initialize_entities(self) -> None:
+        """Discover required entity metadata once the projector can answer it."""
         if not self._capabilities_retrieved and self._state_values["power"] == media_player.States.ON:
             await self.discover_capabilities()
             self._store_capabilities_and_spec_in_config()
@@ -188,10 +208,9 @@ class JVCProjector(ExternalClientDevice):
                 from sensor import JVCSensor
 
                 # Create sensor entities and register them
-                sensor_entities: list[JVCSensor] = [
-                    JVCSensor(self.device_config, self, sensor_config) for sensor_config in self.sensors.values()
-                ]
-                self.driver.add_entities(sensor_entities)  # ty: ignore[invalid-argument-type]
+                self.driver.add_entities(
+                    [JVCSensor(self.device_config, self, sensor_config) for sensor_config in self.sensors.values()]
+                )
 
             # Create select entities
             if self.driver and self.selects:
@@ -199,10 +218,9 @@ class JVCProjector(ExternalClientDevice):
                 from select_entity import JVCSelect
 
                 # Create select entities and register them
-                select_entities: list[JVCSelect] = [
-                    JVCSelect(self.device_config, self, select_config) for select_config in self.selects.values()
-                ]
-                self.driver.add_entities(select_entities)  # ty: ignore[invalid-argument-type]
+                self.driver.add_entities(
+                    [JVCSelect(self.device_config, self, select_config) for select_config in self.selects.values()]
+                )
 
             if self.driver and self.numbers:
                 # Import here to avoid circular dependency
@@ -211,38 +229,74 @@ class JVCProjector(ExternalClientDevice):
                 self.driver.add_entities(
                     [JVCNumber(self.device_config, self, config) for config in self.numbers.values()]
                 )
-
-        # Get input if projector is on
-        if self._state_values["power"] == media_player.States.ON:
-            async with self._projector_lock:
-                input_value = await self._client.get(jvc_cmd.Input)
-                if input_value:
-                    self._state_values["input"] = input_value.upper()
-
-        # Keep configured sensors current while the projector is connected.
-        if (self.sensors or self.numbers) and (self._sensor_poll_task is None or self._sensor_poll_task.done()):
-            self._sensor_poll_task = asyncio.create_task(self._poll_sensors())
-
-        self.push_update()
+            self._capabilities_retrieved = True
 
     async def disconnect_client(self) -> None:
-        """Disconnect from the JVC projector."""
-        await self._cancel_task(self._sensor_poll_task)
-        await self._cancel_task(self._source_update_task)
-        await self._cancel_task(self._warmup_update_task)
+        """Stop integration workers before closing the library-owned transport."""
+        self._closing = True
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         self._sensor_poll_task = None
         self._source_update_task = None
         self._warmup_update_task = None
-
-        # JvcLib doesn't have an explicit disconnect method
-        # The connection is managed internally
-        _LOG.debug("[%s] Disconnected from projector", self.name)
+        try:
+            # An in-flight foreground command owns this lock until its I/O ends.
+            # Queued commands check _closing after acquiring it and cannot reopen I/O.
+            async with self._projector_lock:
+                if self._client is not None:
+                    await self._client.disconnect()
+        finally:
+            self._clear_readings()
+            self.push_update()
 
     def check_client_connected(self) -> bool:
-        """Check if the JVC projector client is connected."""
-        # JvcLib doesn't expose a connected property
-        # Return True if client exists; watchdog will detect issues when commands fail
-        return self._client is not None
+        """Health means initialized and monitored, independent of projector power."""
+        task = self._sensor_poll_task
+        return (
+            not self._closing
+            and self._client is not None
+            and task is not None
+            and not task.done()
+            and not task.cancelling()
+        )
+
+    def _require_client(self) -> None:
+        """Reject direct or queued commands outside the initialized lifecycle."""
+        if not self.check_client_connected():
+            raise JvcProjectorError("Projector is not connected")
+
+    def _clear_readings(self) -> None:
+        self._state_values = dict.fromkeys(self._state_values)
+        self._state_values["power"] = media_player.States.UNAVAILABLE
+        self._state_values["input"] = ""
+
+    def _connection_failed(self) -> None:
+        """Make transport failures visible to the framework watchdog immediately."""
+        for task in self._tasks:
+            if task is not asyncio.current_task():
+                task.cancel()
+        self._clear_readings()
+        self.push_update()
+
+    def _start_task(self, coroutine: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
+        """Retain every worker, including replaced timers, until it has finished."""
+        task = asyncio.create_task(coroutine)
+        self._tasks.add(task)
+
+        def finished(done: asyncio.Task[None]) -> None:
+            self._tasks.discard(done)
+            if not done.cancelled() and (error := done.exception()) is not None:
+                _LOG.error("[%s] Projector worker failed", self.name, exc_info=error)
+
+        task.add_done_callback(finished)
+        return task
+
+    def send_command_background(self, command: str, **kwargs: Any) -> None:
+        """Own long lens operations while allowing the Remote to receive an ACK."""
+        self._require_client()
+        self._start_task(self.send_command(command, **kwargs))
 
     # ─────────────────────────────────────────────────────────────────
     # Device command handling
@@ -270,6 +324,7 @@ class JVCProjector(ExternalClientDevice):
 
             # Acquire lock to serialize access to projector
             async with self._projector_lock:
+                self._require_client()
                 match command:
                     case "powerOn":
                         power = await self._client.get(jvc_cmd.Power)
@@ -292,7 +347,6 @@ class JVCProjector(ExternalClientDevice):
                             await self._client.set(jvc_cmd.Power, jvc_cmd.Power.OFF)
                         self._state_values["power"] = media_player.States.STANDBY
                         self.push_update()
-                        await self._update_all_sensors()
                     case "powerToggle":
                         power = await self._client.get(jvc_cmd.Power)
                         # Normalize power state from API
@@ -301,7 +355,6 @@ class JVCProjector(ExternalClientDevice):
                             await self._client.set(jvc_cmd.Power, jvc_cmd.Power.OFF)
                             self._state_values["power"] = media_player.States.STANDBY
                             self.push_update()
-                            await self._update_all_sensors()
                         elif power_state in [
                             media_player.States.STANDBY,
                             media_player.States.OFF,
@@ -371,7 +424,10 @@ class JVCProjector(ExternalClientDevice):
                 err,
             )
             raise
-        except JvcProjectorError as err:  # pylint: disable=broad-exception-caught
+        except (JvcProjectorConnectionError, JvcProjectorTimeoutError, OSError):
+            self._connection_failed()
+            raise
+        except JvcProjectorError as err:
             _LOG.error(
                 "[%s] Error sending command %s: %s",
                 self.name,
@@ -402,7 +458,8 @@ class JVCProjector(ExternalClientDevice):
                     )
 
             # Build sensor list from supported queryable commands
-            self._build_sensors_from_capabilities()
+            if self._device_config.use_sensors:
+                self._build_sensors_from_capabilities()
 
             # Build select list from supported operation commands
             self._build_selects_from_capabilities()
@@ -414,6 +471,7 @@ class JVCProjector(ExternalClientDevice):
                 self.name,
                 err,
             )
+            raise
 
     def _build_sensors_from_capabilities(self) -> None:
         """Filter SENSORS dict based on projector capabilities."""
@@ -490,7 +548,10 @@ class JVCProjector(ExternalClientDevice):
         spec_name = self._device_config.spec.split("-")[0]
         # Resolve from the library's per-spec parameter map without changing its
         # global command cache (other connected projectors may use another spec).
-        for specs, parameter in command_class.parameter.items():
+        parameters = command_class.parameter
+        if not isinstance(parameters, dict):
+            return
+        for specs, parameter in parameters.items():
             specs = specs if isinstance(specs, tuple) else (specs,)
             if any(spec.name == spec_name for spec in specs):
                 if isinstance(parameter, LaserPowerParameter):
@@ -538,7 +599,7 @@ class JVCProjector(ExternalClientDevice):
             return False
         try:
             async with self._projector_lock:
-                if self.state != media_player.States.ON:
+                if not self.check_client_connected() or self.state != media_player.States.ON:
                     return False
                 if relative:
                     current = float(await self._client.get(config.command_class)) * config.scale
@@ -554,7 +615,9 @@ class JVCProjector(ExternalClientDevice):
                 self._state_values[number_id] = actual
             self.push_update()
             return True
-        except (JvcProjectorError, TypeError, ValueError) as err:
+        except (JvcProjectorError, OSError, TypeError, ValueError) as err:
+            if isinstance(err, (JvcProjectorConnectionError, JvcProjectorTimeoutError, OSError)):
+                self._connection_failed()
             _LOG.warning("[%s] Failed to adjust %s: %s", self.name, number_id, err)
             self._state_values[number_id] = None
             self.push_update()
@@ -634,12 +697,15 @@ class JVCProjector(ExternalClientDevice):
         select_config = self.selects[select_id]
         try:
             async with self._projector_lock:
+                self._require_client()
                 await self._client.set(select_config.command_class, option)
             self._state_values[select_id] = option
             self.push_update()
             _LOG.info("[%s] Select '%s' set to: %s", self.name, select_id, option)
             return True
-        except JvcProjectorError as err:
+        except (JvcProjectorError, OSError) as err:
+            if isinstance(err, (JvcProjectorConnectionError, JvcProjectorTimeoutError, OSError)):
+                self._connection_failed()
             _LOG.error(
                 "[%s] Failed to set select '%s' to '%s': %s",
                 self.name,
@@ -680,6 +746,7 @@ class JVCProjector(ExternalClientDevice):
                 configured_sensors = self._get_configured_sensors()
                 # Acquire lock to serialize access to projector
                 async with self._projector_lock:
+                    self._require_client()
                     # Query configured sensors that have query commands
                     # Note: sensors are only created for supported commands, so no need to check supports_command
                     for sensor_id, sensor_config in configured_sensors.items():
@@ -692,6 +759,8 @@ class JVCProjector(ExternalClientDevice):
                                 self._state_values[sensor_id] = value
 
                                 await asyncio.sleep(0.25)
+                            except (JvcProjectorConnectionError, JvcProjectorTimeoutError, OSError):
+                                raise
                             except (JvcProjectorError, TypeError, ValueError) as err:
                                 self._state_values[sensor_id] = None
                                 _LOG.warning(
@@ -711,17 +780,31 @@ class JVCProjector(ExternalClientDevice):
             # Push a single update to notify all subscribed entities
             self.push_update()
 
-        except Exception as err:  # noqa: BLE001
-            _LOG.error("[%s] Error updating sensors: %s", self.name, err)
+        except (JvcProjectorConnectionError, JvcProjectorTimeoutError, OSError):
+            self._connection_failed()
+            raise
 
     async def _poll_sensors(self) -> None:
-        """Periodically refresh configured sensor values."""
+        """Probe power for health and external changes, then refresh optional readings."""
         try:
+            await self._update_all_sensors()
             while True:
-                await self._update_all_sensors()
                 await asyncio.sleep(SENSOR_POLL_INTERVAL)
+                async with self._projector_lock:
+                    self._require_client()
+                    power = await self._client.get(jvc_cmd.Power)
+                    self._state_values["power"] = self._convert_power_state(power)
+                    if self.state == media_player.States.ON:
+                        self._state_values["input"] = (await self._client.get(jvc_cmd.Input)).upper()
+                await self._initialize_entities()
+                await self._update_all_sensors()
+                self.push_update()
         except asyncio.CancelledError:
-            _LOG.debug("[%s] Sensor polling stopped", self.name)
+            raise
+        except Exception:
+            # Termination makes check_client_connected() false. The framework
+            # owns retries and replaces this worker together with the failed client.
+            self._connection_failed()
             raise
 
     def _has_configured_sensors(self) -> bool:
@@ -798,26 +881,19 @@ class JVCProjector(ExternalClientDevice):
 
     def _schedule_source_update(self) -> None:
         """Refresh signal information after an input change has settled."""
+        if not self.check_client_connected():
+            return
         if self._source_update_task and not self._source_update_task.done():
             self._source_update_task.cancel()
-        self._source_update_task = asyncio.create_task(self._delayed_sensor_update(SOURCE_SETTLE_DELAY))
+        self._source_update_task = self._start_task(self._delayed_sensor_update(SOURCE_SETTLE_DELAY))
 
     def _schedule_warmup_sensor_update(self) -> None:
         """Refresh sensors after the projector has warmed up."""
+        if not self.check_client_connected():
+            return
         if self._warmup_update_task and not self._warmup_update_task.done():
             self._warmup_update_task.cancel()
-        self._warmup_update_task = asyncio.create_task(self._delayed_sensor_update(WARMUP_SENSOR_DELAY))
-
-    @staticmethod
-    async def _cancel_task(task: asyncio.Task | None) -> None:
-        """Cancel and await a managed background task."""
-        if task is None or task.done():
-            return
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+        self._warmup_update_task = self._start_task(self._delayed_sensor_update(WARMUP_SENSOR_DELAY))
 
     def get_media_player_attributes(self) -> MediaPlayerAttributes:
         """Return current media player attributes built from _state_values."""

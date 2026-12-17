@@ -6,8 +6,6 @@ This module implements a Remote Two integration driver for JVC Projector devices
 """
 
 import asyncio
-import logging
-import os
 
 from ucapi_framework import BaseConfigManager, BaseIntegrationDriver, get_config_path
 
@@ -21,21 +19,10 @@ from select_entity import JVCSelect
 from sensor import JVCSensor
 from setup import JVCSetupFlow
 
-_LOG = logging.getLogger("driver")
-
 
 async def main() -> None:
     """Start the Remote Two integration driver."""
-    logging.basicConfig()
-
-    level = os.getenv("UC_LOG_LEVEL", "DEBUG").upper()
-    logging.getLogger("driver").setLevel(level)
-    logging.getLogger("media_player").setLevel(level)
-    logging.getLogger("remote").setLevel(level)
-    logging.getLogger("projector").setLevel(level)
-    logging.getLogger("sensor").setLevel(level)
-    logging.getLogger("setup_flow").setLevel(level)
-    logging.getLogger("select_entity").setLevel(level)
+    BaseIntegrationDriver.configure_logging()
 
     driver = BaseIntegrationDriver(
         device_class=JVCProjector,
@@ -54,13 +41,14 @@ async def main() -> None:
         config_class=JVCConfig,
     )
 
-    await driver.register_all_configured_devices()
-
-    discovery = JVCProjectorDiscovery(timeout=1, search_pattern="JVC")
-    setup_handler = JVCSetupFlow.create_handler(driver, discovery=discovery)
-    await driver.api.init("driver.json", setup_handler)
-
-    await asyncio.Future()
+    try:
+        await driver.register_all_configured_devices()
+        discovery = JVCProjectorDiscovery(timeout=1, search_pattern="JVC")
+        setup_handler = JVCSetupFlow.create_handler(driver, discovery=discovery)
+        await driver.api.init("driver.json", setup_handler)
+        await driver.run()
+    finally:
+        await driver.shutdown()
 
 
 if __name__ == "__main__":

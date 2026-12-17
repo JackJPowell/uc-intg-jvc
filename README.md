@@ -92,7 +92,8 @@ uv run --locked python intg-jvc/driver.py
 Python 3.14 is selected by `.python-version`. Runtime dependencies live in
 `pyproject.toml`; `dev` includes the `test`, `lint`, `typing`, and `build` groups.
 Use `uv add LIBRARY` or `uv add --group GROUP TOOL`, and commit both `pyproject.toml` and
-`uv.lock`. See [code guidelines](docs/code_guidelines.md) for tool commands.
+`uv.lock`. See [code guidelines](docs/code_guidelines.md) for tool commands and
+[lifecycle notes](docs/lifecycle.md) for connection, recovery, and cleanup behavior.
 
 For the simulator and reload-on-change development container:
 
@@ -107,10 +108,10 @@ When upgrading Python, change `.python-version` and both Docker base images toge
 ### Building and releasing
 
 Builds use the same [uc-intg-build reusable workflow](https://github.com/JackJPowell/uc-intg-build)
-as uc-intg-demo, tracking its compatible `v1` releases. It reads Python 3.14 from
+as uc-intg-demo, pinned to `v1.0.1`. It reads Python 3.14 from
 `.python-version` and installs locked dependencies from `uv.lock`. Tests, Ruff
-lint/format checks, and mypy must pass before packaging. `pyproject.toml` scopes
-Ruff to `intg-jvc` and `tests` and mypy to `intg-jvc`.
+lint/format checks, and ty must pass before packaging. `pyproject.toml` scopes
+Ruff to `intg-jvc` and `tests` and ty to `intg-jvc`.
 
 Keep `driver.json` and `pyproject.toml` versions aligned, and add the version's notes
 to `CHANGELOG.md`. Run `./setup.sh` to enable the existing tag version check hook.

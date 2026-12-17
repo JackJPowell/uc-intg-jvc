@@ -3,7 +3,6 @@
 :license: Mozilla Public License Version 2.0, see LICENSE for more details.
 """
 
-import asyncio
 import logging
 from typing import Any
 
@@ -143,84 +142,64 @@ class JVCMediaPlayer(MediaPlayerEntity):
                     await jvc.send_command("remote", code=jvc_cmd.Remote.HIDE)
                 case SimpleCommands.LENS_MEMORY_1:
                     # Lens memory commands take a long time - run in background to avoid timeout
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_1,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_1,
                     )
                 case SimpleCommands.LENS_MEMORY_2:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_2,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_2,
                     )
                 case SimpleCommands.LENS_MEMORY_3:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_3,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_3,
                     )
                 case SimpleCommands.LENS_MEMORY_4:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_4,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_4,
                     )
                 case SimpleCommands.LENS_MEMORY_5:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_5,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_5,
                     )
                 case SimpleCommands.LENS_MEMORY_6:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_6,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_6,
                     )
                 case SimpleCommands.LENS_MEMORY_7:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_7,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_7,
                     )
                 case SimpleCommands.LENS_MEMORY_8:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_8,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_8,
                     )
                 case SimpleCommands.LENS_MEMORY_9:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_9,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_9,
                     )
                 case SimpleCommands.LENS_MEMORY_10:
-                    asyncio.create_task(
-                        jvc.send_command(
-                            "operation",
-                            cmd_class=jvc_cmd.InstallationMode,
-                            value=jvc_cmd.InstallationMode.MEMORY_10,
-                        )
+                    jvc.send_command_background(
+                        "operation",
+                        cmd_class=jvc_cmd.InstallationMode,
+                        value=jvc_cmd.InstallationMode.MEMORY_10,
                     )
                 case SimpleCommands.PICTURE_MODE_FILM:
                     await jvc.send_command(

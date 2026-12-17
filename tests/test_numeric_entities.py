@@ -1,7 +1,5 @@
 """Regression tests for duration readings and capability-driven laser controls."""
 
-# flake8: noqa: D102,E402
-
 import asyncio
 import math
 import subprocess
@@ -11,9 +9,6 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
-
-# The driver is a source directory rather than an installed Python package.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "intg-jvc"))
 
 from jvcprojector import command
 from jvcprojector.error import JvcProjectorError
@@ -56,7 +51,10 @@ class NumericEntityTests(unittest.IsolatedAsyncioTestCase):
             use_sensors=use_sensors,
         )
         device = JVCProjector(config, asyncio.get_running_loop())
-        device._client = SimpleNamespace(get=AsyncMock(return_value="0.5"), set=AsyncMock())
+        device._client = SimpleNamespace(get=AsyncMock(return_value="0.5"), set=AsyncMock(), disconnect=AsyncMock())
+        # Entity unit tests use a monitored client; lifecycle tests exercise real startup.
+        device._sensor_poll_task = device._start_task(asyncio.Event().wait())
+        self.addAsyncCleanup(device.disconnect_client)
         device._state_values["power"] = media_player.States.ON
         device.push_update = Mock()
         return device
@@ -252,6 +250,12 @@ class NumericEntityTests(unittest.IsolatedAsyncioTestCase):
         self.device("CS20171")
         self.assertIs(command.LaserPower._parameter, parameter)
         Command.unload()
+
+    async def test_number_discovery_skips_commands_without_per_model_parameters(self):
+        from jvcprojector.command.base import Parameter
+
+        with patch.object(command.LaserPower, "parameter", Parameter()):
+            self.assertFalse(self.device().numbers)
 
     async def test_live_discovery_registers_number_with_sensors_disabled(self):
         device = self.device(spec=None, capabilities=[], use_sensors=False)

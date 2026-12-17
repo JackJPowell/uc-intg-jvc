@@ -2,7 +2,7 @@
 
 - Code line length: 120
 - Use double quotes as default.
-- Ruff, mypy, and pytest are configured in `pyproject.toml`.
+- Ruff, ty, and pytest are configured in `pyproject.toml`.
 
 ## Tooling
 
@@ -18,7 +18,7 @@ Run lint and type checks locally:
 ```shell
 uv run --locked ruff check intg-jvc tests
 uv run --locked ruff format --check intg-jvc tests
-uv run --locked mypy
+uv run --locked ty check
 ```
 
 ### Format Code
