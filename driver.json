@@ -1,6 +1,6 @@
 {
   "driver_id": "jvc_projector_driver",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "min_core_api": "0.20.0",
   "name": { "en": "JVC Projector" },
   "icon": "uc:projector",
@@ -34,8 +34,13 @@
             }
           }
         }
+      },
+      {
+        "id": "uc.expert",
+        "label": { "en": "Advanced setup" },
+        "field": { "checkbox": { "value": false } }
       }
     ]
   },
-  "release_date": "2026-12-17"
+  "release_date": "2026-12-24"
 }
